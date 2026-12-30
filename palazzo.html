@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>С днем рождения 🎂</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-step="3">
+<canvas id="particles"></canvas>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<canvas id="confetti"></canvas>
+
+<div class="page">
+  <header class="brand">
+    <div class="brand-name">С днем рождения 🎉</div>
+  </header>
+
+  <div class="info-card framed">
+    <div class="meet-time">16:00</div>
+    <div class="meet-place">ТЦ Pallazo 3 · Жтаж</div>
+    <div class="meet-detail">напротив КФЦ</div>
+
+    <div class="countdown-wrap">до 16:00: <span class="countdown" id="countdown">--:--:--</span></div>
+
+    <div class="form-block">
+      <form class="secret-form" id="code2Form" autocomplete="off">
+        <div class="input-wrap">
+          <input type="text" id="code2Input" inputmode="numeric" placeholder="•••••" aria-label="Ввод">
+        </div>
+        <button type="submit" class="btn ghost">→</button>
+        <div class="form-msg" id="code2Msg"></div>
+      </form>
+
+      <div class="reveal" id="pdfReveal">
+        <div class="pdf-card framed">
+          <div class="file-icon">📄</div>
+          <a class="btn" href="secret.pdf" download>Скачать PDF</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>Сделано как статичный сайт · готово к GitHub Pages</footer>
+
+<script src="app.js"></script>
+<script>
+/* ===== Страница 3: встреча + код + PDF ===== */
+/* Секретные значения (информация для владельца сайта):
+   код, найденный в Pallazo = 35840 */
+const CODE2_HASH = "d3994231b277acf6af36c97b33f3e29d960dae825527f4591a62fce87808ba83";
+
+startCountdown(16, 0, 'countdown');
+
+const code2Form = document.getElementById('code2Form');
+const code2Input = document.getElementById('code2Input');
+const code2Msg = document.getElementById('code2Msg');
+
+code2Form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const val = code2Input.value.trim();
+  code2Msg.className = 'form-msg';
+  if (!val) { code2Msg.textContent = '•'; code2Msg.classList.add('err'); return; }
+  try {
+    if (await sha256Hex(val) !== CODE2_HASH) {
+      code2Msg.textContent = 'неверно';
+      code2Msg.classList.add('err');
+      code2Input.classList.add('shake');
+      setTimeout(() => code2Input.classList.remove('shake'), 420);
+      return;
+    }
+    sessionStorage.setItem('code2ok', '1');
+    burstConfetti(2);
+    code2Msg.textContent = 'верно';
+    code2Msg.classList.add('ok');
+    document.getElementById('pdfReveal').classList.add('show');
+  } catch (err) {
+    code2Msg.textContent = 'ошибка';
+    code2Msg.classList.add('err');
+  }
+});
+</script>
+</body>
+</html>

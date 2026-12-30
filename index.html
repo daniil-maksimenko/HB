@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>С днем рождения 🎂</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* video-specific overrides */
+  #thumbVideo, #realVideo {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  #thumbVideo { position: absolute; inset: 0; }
+  #realVideo {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; background: #000; border-radius: 14px;
+    max-width: 1100px; margin: 0 auto;
+  }
+  .player.video-mode .stage { padding: 0; }
+  .player.video-mode .controls { display: none; }
+  .player.video-mode #realVideo { position: relative; }
+</style>
+</head>
+<body data-step="1">
+<canvas id="particles"></canvas>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<canvas id="confetti"></canvas>
+
+<div class="page">
+  <header class="brand">
+    <div class="brand-name">С днем рождения 🎉</div>
+  </header>
+
+  <div class="video-card" id="videoCard" role="button" tabindex="0" aria-label="Открыть видео">
+    <div class="video-thumb">
+      <video id="thumbVideo" src="video.mp4" muted loop preload="metadata" playsinline></video>
+      <div class="shimmer"></div>
+      <div class="play-btn"></div>
+      <div class="video-meta">
+        <span class="badge live">● РЕЖИМ ПОКАЗА</span>
+        <span class="badge" id="thumbDur">0:16</span>
+      </div>
+    </div>
+    <div class="video-foot">
+      <span><b>Поздравление</b></span>
+      <span id="footDur">0:16</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PLAYER ============ -->
+<div class="player" id="player" role="dialog" aria-modal="true" aria-label="Видео-поздравление">
+  <div class="player-top">
+    <span class="label">Видео</span>
+    <button class="icon-btn" id="closeBtn" aria-label="Закрыть">✕</button>
+  </div>
+
+  <div class="stage">
+    <!-- Настоящее видео (если файл video.mp4 есть в папке) -->
+    <video id="realVideo" src="video.mp4" preload="auto" playsinline></video>
+
+    <!-- Анимированная заглушка (если видео ещё нет) -->
+    <div class="scene" id="scene0">
+      <div class="framed glow-frame">
+        <h2 class="scene-title gradient">С днем рождения</h2>
+      </div>
+    </div>
+
+    <div class="scene" id="scene1">
+      <div class="framed glow-frame">
+        <div class="typewriter" id="typewriter"><span class="cursor"></span></div>
+      </div>
+    </div>
+
+    <div class="scene" id="scene2">
+      <div class="framed glow-frame">
+        <div class="digits" id="digits"></div>
+      </div>
+    </div>
+
+    <!-- Форма (показывается после видео) -->
+    <div class="scene" id="scene3">
+      <div class="framed glow-frame">
+        <form class="secret-form" id="passForm" autocomplete="off">
+          <div class="input-wrap">
+            <input type="password" id="passInput" maxlength="5" inputmode="numeric" placeholder="•••••" aria-label="Ввод">
+            <button type="button" class="eye-btn" id="eyeBtn" aria-label="Показать">👁</button>
+          </div>
+          <button type="submit" class="btn">→</button>
+          <div class="form-msg" id="passMsg"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="progress" id="progress"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="time"><span id="timeCur">0:00</span><span id="timeTot">0:16</span></div>
+    <div class="ctrl-btns">
+      <button class="icon-btn" id="playBtn" aria-label="Пауза/Продолжить">⏸</button>
+      <button class="icon-btn" id="replayBtn" aria-label="Пересмотр">⟲</button>
+    </div>
+  </div>
+</div>
+
+<footer>Сделано как статичный сайт · готово к GitHub Pages</footer>
+
+<script src="app.js"></script>
+<script>
+/* ===== Страница 1: видео → форма ===== */
+/* Секретные значения (информация для владельца сайта):
+   цифры из видео (пароль) = 48261 */
+const CONGRAT_TEXT = "С днем рождения! Пусть твои идеи горят, а дороги ведут туда, где всё самое интересное.";
+const VIDEO_CODE = "48261";
+const PASS_HASH = "845c84627d9dd681328fc53c98862cfdac26520ca45db0257785135febb15873";
+
+// Имя файла видео — положите его в ту же папку, что и index.html
+const VIDEO_SRC = "video.mp4";
+
+const SCENES = [2200, 4000, 4500, 5200];
+const TOTAL = SCENES.reduce((a, b) => a + b, 0);
+
+/* ---- нативное видео ---- */
+const realVideo = document.getElementById('realVideo');
+const thumbVideo = document.getElementById('thumbVideo');
+let videoMode = 'unknown'; // 'ok' | 'anim'
+
+function fmt(ms) { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+function setVideoMode(mode) {
+  videoMode = mode;
+  const player = document.getElementById('player');
+  if (mode === 'ok') {
+    player.classList.add('video-mode');
+    realVideo.style.display = 'block';
+    scenes.forEach((s, j) => s.classList.toggle('active', j === 3)); // только форма
+    sceneIdx = 3;
+    progressFill.style.width = '0%'; timeCur.textContent = '0:00';
+  } else {
+    player.classList.remove('video-mode');
+    realVideo.style.display = 'none';
+    scenes.forEach((s, j) => s.classList.toggle('active', j === sceneIdx));
+    if (!playing && sceneIdx === -1) { showScene(0); }
+  }
+}
+
+// если файла video.mp4 нет — падаем на анимацию
+realVideo.addEventListener('error', () => {
+  if (videoMode !== 'ok') setVideoMode('anim');
+});
+
+/* ---- player ---- */
+const player = document.getElementById('player');
+const card = document.getElementById('videoCard');
+const closeBtn = document.getElementById('closeBtn');
+const playBtn = document.getElementById('playBtn');
+const replayBtn = document.getElementById('replayBtn');
+const progress = document.getElementById('progress');
+const progressFill = document.getElementById('progressFill');
+const timeCur = document.getElementById('timeCur');
+const scenes = [document.getElementById('scene0'), document.getElementById('scene1'),
+                document.getElementById('scene2'), document.getElementById('scene3')];
+
+let playing = false, t0 = 0, rafT = 0, cur = 0, sceneIdx = -1;
+
+function showScene(i) {
+  if (sceneIdx === i) return;
+  sceneIdx = i;
+  scenes.forEach((s, j) => s.classList.toggle('active', j === i));
+  if (i === 1) runTypewriter();
+  if (i === 2) revealDigits();
+  if (i === 3) passInput.value = '';
+}
+
+function tickPlay(ts) {
+  if (!playing) return;
+  const el = ts - t0 + cur;
+  if (el >= TOTAL) { el = TOTAL; playing = false; playBtn.textContent = '▶'; }
+  cur = el;
+  progressFill.style.width = (el / TOTAL * 100) + '%';
+  timeCur.textContent = fmt(el);
+  let acc = 0;
+  for (let i = 0; i < SCENES.length; i++) {
+    if (el < acc + SCENES[i]) { showScene(i); break; }
+    acc += SCENES[i];
+  }
+  if (el >= TOTAL) showScene(3);
+  if (playing) rafT = requestAnimationFrame(tickPlay);
+}
+
+function playAnim() {
+  if (cur >= TOTAL) cur = 0;
+  playing = true; t0 = performance.now(); playBtn.textContent = '⏸';
+  rafT = requestAnimationFrame(tickPlay);
+}
+function pauseAnim() {
+  playing = false; playBtn.textContent = '▶';
+  cancelAnimationFrame(rafT);
+}
+
+function openPlayer() {
+  player.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if (videoMode === 'ok') {
+    realVideo.currentTime = 0;
+    realVideo.play().catch(() => {});
+    return;
+  }
+  // попробуем включить настоящее видео (нужен клик пользователя — есть)
+  if (videoMode === 'unknown') {
+    realVideo.play().then(() => {
+      setVideoMode('ok');
+    }).catch(() => {
+      setVideoMode('anim');
+      playAnim();
+    });
+    return;
+  }
+  playAnim();
+}
+
+function closePlayer() {
+  if (videoMode === 'ok') { realVideo.pause(); }
+  else { pauseAnim(); }
+  player.classList.remove('open');
+  document.body.style.overflow = '';
+  cur = 0; sceneIdx = -1;
+  progressFill.style.width = '0%'; timeCur.textContent = '0:00';
+  scenes.forEach(s => s.classList.remove('active'));
+  if (videoMode === 'anim') showScene(0);
+}
+
+// конец настоящего видео — показываем форму
+realVideo.addEventListener('ended', () => {
+  if (videoMode !== 'ok') return;
+  realVideo.style.display = 'none';
+  player.classList.remove('video-mode');
+  scenes.forEach((s, j) => s.classList.toggle('active', j === 3));
+  sceneIdx = 3;
+});
+
+card.addEventListener('click', openPlayer);
+card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer(); } });
+closeBtn.addEventListener('click', closePlayer);
+playBtn.addEventListener('click', () => {
+  if (videoMode === 'anim') { playing ? pauseAnim() : playAnim(); }
+});
+replayBtn.addEventListener('click', () => {
+  if (videoMode === 'ok') {
+    realVideo.currentTime = 0;
+    realVideo.style.display = 'block';
+    player.classList.add('video-mode');
+    scenes.forEach((s, j) => s.classList.toggle('active', j === 3));
+    sceneIdx = 3;
+    realVideo.play().catch(() => {});
+  } else {
+    cur = 0; sceneIdx = -1; showScene(0); progressFill.style.width = '0%'; timeCur.textContent = '0:00';
+    playAnim();
+  }
+});
+player.addEventListener('click', e => {
+  if (videoMode !== 'anim') return;
+  if (e.target === player || e.target.classList.contains('stage')) {
+    playing ? pauseAnim() : playAnim();
+  }
+});
+
+progress.addEventListener('click', e => {
+  if (videoMode !== 'anim') return;
+  const r = progress.getBoundingClientRect();
+  cur = Math.max(0, Math.min(TOTAL, (e.clientX - r.left) / r.width * TOTAL));
+  progressFill.style.width = (cur / TOTAL * 100) + '%';
+  timeCur.textContent = fmt(cur);
+  let acc = 0;
+  for (let i = 0; i < SCENES.length; i++) {
+    if (cur < acc + SCENES[i]) { showScene(i); break; }
+    acc += SCENES[i];
+  }
+});
+
+/* ---- длительность видео на карточке ---- */
+function setupThumb() {
+  const set = dur => {
+    const t = fmt(dur * 1000);
+    document.getElementById('thumbDur').textContent = t;
+    document.getElementById('footDur').textContent = t;
+  };
+  if (thumbVideo.readyState >= 1 && thumbVideo.duration) {
+    set(thumbVideo.duration);
+  } else {
+    thumbVideo.addEventListener('loadedmetadata', () => set(thumbVideo.duration), { once: true });
+    thumbVideo.addEventListener('error', () => set(16), { once: true }); // фолбэк-анимация
+  }
+}
+setupThumb();
+
+/* ---- typewriter (только для анимации-заглушки) ---- */
+let typeTimer = null;
+function runTypewriter() {
+  const el = document.getElementById('typewriter');
+  if (typeTimer) clearInterval(typeTimer);
+  el.innerHTML = '<span class="cursor"></span>';
+  let i = 0;
+  typeTimer = setInterval(() => {
+    if (i >= CONGRAT_TEXT.length) { clearInterval(typeTimer); return; }
+    el.textContent = CONGRAT_TEXT.slice(0, ++i);
+    el.insertAdjacentHTML('beforeend', '<span class="cursor"></span>');
+  }, 38);
+}
+
+/* ---- digits (только для анимации-заглушки) ---- */
+let digitsRevealed = false;
+function revealDigits() {
+  if (digitsRevealed) return;
+  digitsRevealed = true;
+  const box = document.getElementById('digits');
+  box.innerHTML = '';
+  VIDEO_CODE.split('').forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'digit';
+    el.textContent = d;
+    box.appendChild(el);
+    setTimeout(() => el.classList.add('on'), 150 * i + 400);
+  });
+}
+
+/* ---- форма ---- */
+const passForm = document.getElementById('passForm');
+const passInput = document.getElementById('passInput');
+const passMsg = document.getElementById('passMsg');
+
+document.getElementById('eyeBtn').addEventListener('click', () => {
+  passInput.type = passInput.type === 'password' ? 'text' : 'password';
+});
+
+passForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const val = passInput.value.trim();
+  passMsg.className = 'form-msg';
+  if (!val) { passMsg.textContent = '•'; passMsg.classList.add('err'); return; }
+  try {
+    if (await sha256Hex(val) !== PASS_HASH) {
+      passMsg.textContent = 'неверно';
+      passMsg.classList.add('err');
+      passInput.classList.add('shake');
+      setTimeout(() => passInput.classList.remove('shake'), 420);
+      return;
+    }
+    sessionStorage.setItem('videoPass', val);
+    burstConfetti(2);
+    passMsg.textContent = 'верно';
+    passMsg.classList.add('ok');
+    setTimeout(() => { location.href = 'coords.html'; }, 900);
+  } catch (err) {
+    passMsg.textContent = 'ошибка';
+    passMsg.classList.add('err');
+  }
+});
+</script>
+</body>
+</html>
